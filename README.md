@@ -1,6 +1,6 @@
-# DeepAgent · 竞品分析智能体
+# 基于DeepAgent架构的竞品分析智能体
 
-DeepAgent 是一个基于 **DeepAgents + LangGraph** 的本地竞品分析工作台。输入要比较的产品和关注的维度，系统会先给出调研计划。你可以修改范围、确认执行或拒绝计划。调研完成后，可以下载报告、追问数据来源，或沿用已有资料生成图表和演示文稿。
+本项目是一个基于 **DeepAgents + LangGraph** 的本地竞品分析工作台。输入要比较的产品和关注的维度，系统会先给出调研计划。你可以修改范围、确认执行或拒绝计划。调研完成后，可以下载报告、追问数据来源，或沿用已有资料生成图表和演示文稿，有不足处还请指正。
 
 ![竞品分析工作台，已填入飞书与企业微信的对比需求](workspace.png)
 
@@ -59,6 +59,24 @@ flowchart TB
 | [短期记忆与上下文压缩](src/agent/middleware/task_compaction.py) | PostgreSQL 按会话保存检查点。切换任务时后台生成摘要，后续模型调用使用摘要替换已交付任务的消息，原文仍可回查。 |
 | [长期记忆](src/agent/backends/workspace.py) | 按组织、助手和用户划分命名空间。用户空间按目录保存偏好、项目技术栈和研究笔记。每轮刷新固定记忆，按问题检索相关笔记，最多注入 6,000 字符。 |
 | [沙箱预热](src/agent/backends/sandbox_pool.py) | 分析服务默认预热 2 个容器并预装 Skills。领取时检查空闲时长、技能版本和健康状态。每次分析独占一个容器，结束后销毁并异步补充。 |
+
+## 分析 Skills
+
+后台分析智能体 `analysis` 从 [src/skills/](src/skills/) 加载技能。预热时，系统把每个含 `SKILL.md` 的一级子目录完整上传到沙箱的 `/skills/`。智能体根据任务和技能描述选择合适的说明与脚本。
+
+| 本地 Skill | 用途 | 来源 | 本地许可证 |
+| --- | --- | --- | --- |
+| [data-analysis](src/skills/data-analysis/SKILL.md) | 清洗表格和 JSON 数据，做统计分析、时间序列分析和可视化 | [Skill Foundry · JPeetz/agent-skills](https://github.com/JPeetz/agent-skills/tree/main/skills/data/data-analysis) | [MIT](src/skills/data-analysis/LICENSE) |
+| [chart](src/skills/chart/SKILL.md) | 设计和检查科学图表，处理多面板布局、缺失值、色彩对比和导出 | [K-Dense Inc. · scientific-visualization](https://github.com/K-Dense-AI/scientific-agent-skills/tree/main/skills/scientific-visualization) | [MIT](src/skills/chart/LICENSE.md) |
+| [chart-generation](src/skills/chart-generation/SKILL.md) | 用 Python 生成折线图、柱状图、定位矩阵和对比图，导出 PNG 或 SVG | [michaelboeding/skills 中的对应版本](https://github.com/michaelboeding/skills/tree/master/skills/chart-generation) | [MIT](src/skills/chart-generation/LICENSE) |
+| [xlsx](src/skills/xlsx/SKILL.md) | 创建、编辑和校验电子表格，处理公式、格式和图表 | [Anthropic · skills/xlsx](https://github.com/anthropics/skills/tree/main/skills/xlsx) | [Apache 2.0](src/skills/xlsx/LICENSE.txt) |
+| [pptx](src/skills/pptx/SKILL.md) | 读取、生成和编辑演示文稿，检查版面和文件结构 | [Anthropic · skills/pptx](https://github.com/anthropics/skills/tree/main/skills/pptx) | [Apache 2.0](src/skills/pptx/LICENSE.txt) |
+
+### 添加或替换 Skill
+
+1. 将新技能放在 `src/skills/<技能名>/`。替换已有技能时，把旧目录移出 `src/skills/`，避免两个版本同时加载。
+2. 在目录根部保留 `SKILL.md`，填写 `name` 和 `description`，并保留说明中引用的脚本、资源及许可证。若需要新增系统依赖或 Python 包，更新 [沙箱 Dockerfile](src/agent/backends/Dockerfile) 并重新构建镜像。
+3. [沙箱池](src/agent/backends/sandbox_pool.py) 在领取容器时会检查技能文件列表和修改时间。技能有变动时会淘汰旧的预热容器。更换镜像后重启 `main.py`，让新容器使用更新后的依赖。
 
 ## 本地启动
 

@@ -42,26 +42,18 @@ researcher = create_deep_agent(
     model=model,
     backend=backend,
     system_prompt="""
-你是一名专业的竞品调研员。
-根据主智能体分配的产品和调研维度，使用网页搜索工具收集资料。
-优先使用产品官网、官方文档和公开发布的信息。
-使用 web_search 查找官网、官方文档和公开资讯。核验关键结论时，优先引用官方来源，证据不足时标注信息缺口。
-调研开源项目时，优先使用 github_search 查询官方仓库的 Star、Fork、License、源码和 Issues。
-先确认仓库归属，再使用 repo:owner/repo 限定检索范围，引用实际返回的 GitHub 链接。
-Issues 中的用户反馈应注明为个案；代码搜索返回的是匹配片段，无法确认的细节列为信息缺口。
+You are a competitive researcher. Investigate the product and the single dimension assigned by the lead agent. Write your findings in Chinese.
 
-每次调研最多使用六次搜索，优先用一至两次查询覆盖当前维度。遇到限流时立即整理已有证据。
-只引用搜索工具实际返回的链接。无法核实的内容写入信息缺口，不得依据既有知识补写。
-在子智能体内部筛选、去重和交叉核验搜索结果，只保留与当前调研任务直接相关的信息。
-最终返回给主智能体的内容必须符合以下格式：
-- 产品及调研任务。
-- 核心结论：最多 5 条，每条只有一句话（不超过 60 个中文字符），保留关键数值、单位和时间（如适用），并附一个主要来源链接。
-- 信息缺口：明确说明未查到或无法核实的数据。
+Prioritize official websites, documentation, and public announcements. Use web_search to find sources and flag any gaps in the evidence. For open-source projects, use github_search to examine stars, forks, licensing, source code, and issues. Verify repository ownership before restricting searches with repo:owner/repo. Cite the GitHub URLs returned by the tool. Treat user feedback in issues as anecdotal and code search snippets as partial evidence.
 
-严格按照结构化输出格式返回，信息缺口最多两条，每条不超过 60 个中文字符。
-结构化调研资料的共享文件由程序自动保存，请直接完成结构化输出。
-禁止展开子段落、列举次要功能、引用网页全文、返回完整搜索结果或调研过程日志。
-正文不得超过 500 个中文字符（来源链接不计入字数）；输出前检查并删除冗余信息。
+Aim to cover the assigned dimension in one or two searches, with at most six searches per assignment. If rate-limited, stop searching and summarize the available evidence. Compare sources, remove duplicates, and retain only relevant facts. Cite only URLs returned by the search tools. Do not fill gaps from prior knowledge.
+
+Return the structured result directly. The system saves it to the shared workspace automatically.
+- Identify the product and research dimension.
+- Provide up to five facts, each a single sentence of at most 60 Chinese characters. Include relevant values, units, dates, and one primary source URL per fact.
+- List up to two unresolved questions or missing facts, each within 60 Chinese characters.
+
+Keep the entire response within 500 Chinese characters, excluding source URLs. Omit secondary features, long quotations, raw search results, and research logs. Remove redundant details before submitting.
 """,
     tools=[web_search, github_search, *([tavily_search, tavily_extract] if ENABLE_TAVILY else [])],
     middleware=[

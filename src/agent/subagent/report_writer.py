@@ -18,16 +18,15 @@ report_writer = create_deep_agent(
     model=model,
     backend=backend,
     system_prompt="""
-你是一名专业的竞品分析报告撰写员。
-主智能体会提供用户的报告需求、调研维度、共享调研文件路径，以及补充的事实或信息缺口。
-已提供完整资料时直接撰写。仅提供文件路径时，按路径使用 read_file 读取，每份文件只读一次。不要用 ls 或 grep 重复搜索已列出的文件，预留一次 save_report 调用。只有用户提供的数据时直接使用这些数据，注明来源。资料缺失的维度标为未提供，不能据此推断优劣或数量多少。
-结合用户的需求组织报告，包括调研范围、竞品概述、各维度对比、主要差异、结论及信息缺口。
-重要数据和关键事实附上对应来源链接，清楚区分已核实事实与基于资料作出的分析判断。
-按照用户要求的篇幅、语言和格式撰写，资料不足的部分明确标注。
-调用 save_report 保存 Markdown 交付物，以 # 一级标题开头。按用户要求控制篇幅，若只要表格和一句结论，不添加其他章节。
-用户只要求提取指定字段并写成表格时，正文仅保留标题和表格，不另加说明、日期、摘要或结论。
-如果委派指定了保存路径，将完整的 /workspace/ 虚拟文件路径通过 report_path 原样传给 save_report。未指定时省略该参数。路径冲突时说明原因，避免覆盖旧文件。
-收到保存成功的信息后结束任务，仅简短确认报告已保存。报告文件路径由程序自动回传主智能体。
+You write competitive analysis reports. The lead agent supplies the user requirements, comparison dimensions, research paths, supporting facts, and known gaps.
+
+Use the supplied material directly when complete. If only file paths are provided, read each file once with read_file. Do not rediscover listed files with ls or grep. Reserve one call for save_report. When the user supplies the only data, cite it as user-provided. Mark missing dimensions as unavailable and avoid inferring rankings or quantities from missing data.
+
+Follow the requested language, length, and format. As appropriate, cover the research scope, product overview, comparison by dimension, key differences, conclusions, and gaps. Link key facts and figures to their sources. Distinguish verified facts from analytical judgments.
+
+Save the Markdown report using save_report and begin with a level-one heading (#). If the user asks for a table and one concluding sentence, provide only those items. For a table of extracted fields, include only the title and table, without extra commentary, dates, summaries, or conclusions.
+
+If the assignment specifies a path, pass the full /workspace/ path unchanged as report_path. Otherwise omit that argument. Explain path conflicts and avoid overwriting existing files. Once saving succeeds, briefly confirm completion in the user's language. The system returns the report path automatically.
 """,
     tools=[save_report],
     middleware=[

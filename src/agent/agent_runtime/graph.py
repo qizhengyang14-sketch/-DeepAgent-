@@ -17,20 +17,20 @@ from src.agent.subagent.report_writer import report_writer as report_writer_grap
 
 researcher = CompiledSubAgent(
     name="researcher",
-    description="调研单个产品的一个指定维度，返回核心事实、数据、来源链接和共享调研文件路径。",
+    description="Research one dimension of a single product. Return key facts, figures, source links, and the shared research file path.",
     runnable=researcher_graph,
 )
 
 report_writer = CompiledSubAgent(
     name="report_writer",
-    description="读取已经核验的调研资料，进行竞品横向对比，生成 Markdown 分析报告文件并返回路径。",
+    description="Compare competitors using verified research, save the analysis as a Markdown report, and return its path.",
     runnable=report_writer_graph,
 )
 
 def create_main_agent(*, checkpointer=None, store=None):
     analysis = AsyncSubAgent(
         name="analysis",
-        description="在独立沙箱中分析调研数据，按需生成图表、Excel 和 PPT，并返回核心结论及实际成果文件路径。",
+        description="Analyze research data in an isolated sandbox. Generate charts, Excel workbooks, and PowerPoint presentations as requested. Return key findings and the paths of the generated files.",
         graph_id="analysis",
         url=ANALYSIS_SERVER_URL,
         update_strategy="interrupt",
