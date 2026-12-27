@@ -1,5 +1,8 @@
 from deepagents import AsyncSubAgent, CompiledSubAgent, create_deep_agent
 from langchain.agents.middleware import TodoListMiddleware
+from langchain_core.messages import convert_to_messages
+from langchain_core.runnables import RunnableConfig, RunnableLambda
+from langgraph_sdk import get_client
 
 from config import MAIN_MODEL_LIMIT, MAIN_TOOL_LIMIT
 from src.agent.backends.workspace import ANALYSIS_SERVER_URL, MemoryContext, create_workspace_backend
@@ -11,21 +14,43 @@ from src.agent.middleware.tool_errors import ToolErrorMiddleware
 from src.agent.middleware.tracing import SafeCallbackHandler
 from src.agent.middleware.task_compaction import TaskCompactionMiddleware
 from src.agent.model import model
-from src.agent.subagent.researcher import researcher as researcher_graph
-from src.agent.subagent.report_writer import report_writer as report_writer_graph
+
+
+def server_subagent(graph_id: str) -> RunnableLambda:
+    """每次委派使用独立子线程，等待结果后仍按 task 的原格式返回。"""
+    async def execute(state: dict, config: RunnableConfig) -> dict:
+        parent = config.get("configurable", {}).get("thread_id")
+        metadata = {"subagent_name": graph_id}
+        if parent:
+            metadata["parent_thread_id"] = str(parent)
+        # 不传递父图的检查点、运行时对象和工具状态。
+        inputs = {"messages": [message.model_dump(mode="json") for message in state["messages"]]}
+        async with get_client(url=ANALYSIS_SERVER_URL, timeout=600) as client:
+            thread = await client.threads.create(graph_id=graph_id, metadata=metadata)
+            result = await client.runs.wait(
+                thread["thread_id"], graph_id, input=inputs, on_disconnect="cancel",
+                durability="sync",
+            )
+        if not isinstance(result, dict) or not result.get("messages"):
+            raise RuntimeError(f"{graph_id} 未返回有效结果。")
+        result["messages"] = convert_to_messages(result["messages"])
+        return result
+
+    return RunnableLambda(execute, name=graph_id)
 
 
 researcher = CompiledSubAgent(
     name="researcher",
     description="Research one dimension of a single product. Return key facts, figures, source links, and the shared research file path.",
-    runnable=researcher_graph,
+    runnable=server_subagent("researcher"),
 )
 
 report_writer = CompiledSubAgent(
     name="report_writer",
     description="Compare competitors using verified research, save the analysis as a Markdown report, and return its path.",
-    runnable=report_writer_graph,
+    runnable=server_subagent("report_writer"),
 )
+
 
 def create_main_agent(*, checkpointer=None, store=None):
     analysis = AsyncSubAgent(

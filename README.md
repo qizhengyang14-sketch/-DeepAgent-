@@ -22,25 +22,23 @@ flowchart TB
     API -->|登记任务、查询子任务关联| PG[("PostgreSQL")]
     API -->|入队、读取事件| R[("Redis · 队列与会话锁")]
 
-    subgraph W["Agent Worker · 默认 3 个"]
-        A["主智能体"]
-        A -->|task| B["researcher · 网页与 GitHub 调研"]
-        A -->|task| D["report_writer · Markdown 报告"]
-    end
-    R -->|任务通知| A
-    A -->|发布事件| R
-    A <-->|认领任务、读写长短期记忆| PG
+    W["Agent Worker · 默认 3 个"] --> A["主智能体"]
+    R -->|任务通知| W
+    W -->|发布事件| R
+    W <-->|认领任务、读写长短期记忆| PG
+
+    A -->|task · 等待调研或报告结果| S
+    A -->|start_async_task / update_async_task| S
+    API -->|查询与停止后台分析| S
 
     subgraph Server["LangGraph Agent Server · 2024"]
         S["Agent Protocol 接口"]
-        S --> C["analysis · 异步分析"]
-        S -. 注册 .-> BR["researcher"]
-        S -. 注册 .-> DR["report_writer"]
+        S --> B["researcher · 调研"]
+        S --> D["report_writer · 报告"]
+        S --> C["analysis · 后台分析"]
     end
-    A -->|start_async_task / update_async_task| S
-    API -->|查询与停止后台分析| S
-    S -->|线程与运行记录| DB[(".langgraph_api · SQLite")]
-    S -->|完整检查点 · analysis_checkpoints| PG
+    S -->|三个子智能体的完整检查点| PG
+    S -->|线程与运行元数据| DB[("本地 SQLite · .langgraph_api")]
     C -->|独占预热沙箱| Sandbox["OpenSandbox"]
     Sandbox -->|图表、表格、演示文稿| F["共享工作区 · src/download"]
     B -->|调研资料| F
@@ -48,7 +46,7 @@ flowchart TB
     API -->|读取交付文件| F
 ```
 
-图中实线表示实际调用或数据流，虚线表示图注册。调研和报告子智能体由 Worker 直接调用，后台分析通过 Agent Server 执行。PostgreSQL 通过条件更新保证同一任务只有一个 Worker 能认领。Redis 会话锁在执行期间自动续期，避免同一会话并发修改状态。工作台通过 SSE 接收文本、待办、审批和后台任务 ID。主智能体结束回复后，工作台仍会每 2 秒查询后台分析状态。
+三个子智能体都在 `langgraph.json` 中注册，统一由 Agent Server 执行。主智能体通过 `task` 委派调研或报告并等待结果，后台分析提交后立即返回任务 ID。PostgreSQL 通过条件更新保证同一任务只有一个 Worker 能认领。Redis 会话锁在执行期间自动续期，避免同一会话并发修改状态。工作台通过 SSE 接收文本、待办、审批和后台任务 ID。主智能体结束回复后，工作台仍会每 2 秒查询后台分析状态。
 
 ## 核心机制
 
@@ -114,7 +112,7 @@ python main.py
 
 后台分析卡片支持单独停止。点击「补充需求」可以在原会话追加要求。确认新计划后，`update_async_task` 使用 `interrupt` 策略中断仍在执行的分析，沿用子任务 ID 和对话历史启动新执行。
 
-LangGraph 使用本地开发模式，注册分析、调研和报告三个子智能体。主智能体由 Worker 运行，调研和报告仍由 Worker 直接调用，后台分析通过 Agent Server 执行。分析图通过 LangGraph 自定义检查点接口将完整检查点、通道数据和待处理写入保存到 PostgreSQL 的 `analysis_checkpoints` schema。首次启动需有创建 schema 的权限。线程和运行记录仍由本地 `.langgraph_api/` 管理。历史 SQLite 检查点不会自动迁移。
+LangGraph 使用本地开发模式。每次调研或报告委派创建独立子线程，分析任务的补充需求沿用原子线程。三个子智能体都通过 LangGraph 自定义检查点接口将完整检查点、通道数据和待处理写入保存到 PostgreSQL 的 `analysis_checkpoints` schema。首次启动需有创建 schema 的权限。线程和运行记录仍由本地 `.langgraph_api/` 管理。
 
 主任务运行中或待审批时，点击「排队发送」追加要求。消息默认按顺序执行。点击排队消息旁的「立即执行」可优先处理该条消息，其他消息保持原顺序。Worker 会取消旧执行并释放资源，随后在原会话中根据已有对话和最新要求继续。原审批失效，涉及调研、分析或交付的新计划仍需审批。点击「停止任务」会结束当前执行。排队中的任务会被跳过，执行中的任务由 Worker 取消并释放资源。显示「已停止」后，可以在原会话继续提问。已生成的文件仍保留。
 

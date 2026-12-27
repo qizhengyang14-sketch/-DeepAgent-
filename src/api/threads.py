@@ -106,7 +106,21 @@ async def erase_thread(thread_id: UUID, redis):
         rows = await cursor.fetchall()
         if any(row["status"] in ("queued", "running") for row in rows):
             raise HTTPException(409, "会话正在执行，请等待任务结束后删除。")
-        for task_id in {key for row in rows for key in row["analysis_tasks"]}:
+        task_ids = {key for row in rows for key in row["analysis_tasks"]}
+        # 同步等待的调研和报告也有独立的 Agent Server 线程。
+        offset = 0
+        try:
+            while True:
+                children = await analysis_client.threads.search(
+                    metadata={"parent_thread_id": thread_id.hex}, limit=100, offset=offset,
+                )
+                task_ids.update(child["thread_id"] for child in children)
+                if len(children) < 100:
+                    break
+                offset += len(children)
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "无法查询子智能体记录，请重试。") from exc
+        for task_id in task_ids:
             try:
                 child = await analysis_client.threads.get(task_id)
                 if child["status"] == "busy":
