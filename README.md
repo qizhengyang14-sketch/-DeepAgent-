@@ -2,7 +2,7 @@
 
 DeepAgent 是一个基于 **DeepAgents + LangGraph** 的本地竞品分析工作台。输入要比较的产品和关注的维度，系统会先给出调研计划。你可以修改范围、确认执行或拒绝计划。调研完成后，可以下载报告、追问数据来源，或沿用已有资料生成图表和演示文稿。
 
-![竞品分析工作台，已填入飞书与企业微信的对比需求](docs/workspace.png)
+![竞品分析工作台，已填入飞书与企业微信的对比需求](workspace.png)
 
 ## 一次调研如何完成
 
@@ -16,27 +16,39 @@ DeepAgent 是一个基于 **DeepAgents + LangGraph** 的本地竞品分析工作
 ## 系统架构
 
 ```mermaid
-flowchart LR
-    UI["Orbit 工作台"] -->|提交需求与审批| API["FastAPI"]
-    API -->|SSE 推送进度| UI
-    API -->|登记任务| PG[("PostgreSQL")]
-    API -->|入队| R[("Redis")]
-    R -->|领取任务| W["Agent Worker"]
-    W -->|发布事件| R
-    R -->|读取事件流| API
-    W -->|认领任务与读写记忆| PG
-    W --> A["主智能体"]
-    A --> B["研究 · 网页与 GitHub"]
-    A -->|start_async_task| S["LangGraph Agent Server"]
-    S --> C["分析 · OpenSandbox"]
-    API -->|按 task_id 查询| S
-    A --> D["报告 · Markdown"]
-    B --> F["共享工作区"]
-    C --> F
-    D --> F
+flowchart TB
+    UI["Orbit 工作台 · 5173"] -->|提交需求、审批、轮询| API["FastAPI · 8000"]
+    API -->|SSE 进度与结果、文件下载| UI
+    API -->|登记任务、查询子任务关联| PG[("PostgreSQL")]
+    API -->|入队、读取事件| R[("Redis · 队列与会话锁")]
+
+    subgraph W["Agent Worker · 默认 3 个"]
+        A["主智能体"]
+        A -->|task| B["researcher · 网页与 GitHub 调研"]
+        A -->|task| D["report_writer · Markdown 报告"]
+    end
+    R -->|任务通知| A
+    A -->|发布事件| R
+    A <-->|认领任务、读写长短期记忆| PG
+
+    subgraph Server["LangGraph Agent Server · 2024"]
+        S["Agent Protocol 接口"]
+        S --> C["analysis · 异步分析"]
+        S -. 注册 .-> BR["researcher"]
+        S -. 注册 .-> DR["report_writer"]
+    end
+    A -->|start_async_task / update_async_task| S
+    API -->|查询与停止后台分析| S
+    S -->|线程与运行记录| DB[(".langgraph_api · SQLite")]
+    S -->|完整检查点 · analysis_checkpoints| PG
+    C -->|独占预热沙箱| Sandbox["OpenSandbox"]
+    Sandbox -->|图表、表格、演示文稿| F["共享工作区 · src/download"]
+    B -->|调研资料| F
+    D -->|报告| F
+    API -->|读取交付文件| F
 ```
 
-接入层负责提交任务和转发事件，Worker 负责模型调用。PostgreSQL 通过条件更新保证同一任务只有一个 Worker 能认领。Redis 会话锁在执行期间自动续期，避免同一会话并发修改状态。工作台通过 SSE 接收文本、待办、审批和后台任务 ID。主智能体结束回复后，工作台仍会每 2 秒查询后台分析状态。
+图中实线表示实际调用或数据流，虚线表示图注册。调研和报告子智能体由 Worker 直接调用，后台分析通过 Agent Server 执行。PostgreSQL 通过条件更新保证同一任务只有一个 Worker 能认领。Redis 会话锁在执行期间自动续期，避免同一会话并发修改状态。工作台通过 SSE 接收文本、待办、审批和后台任务 ID。主智能体结束回复后，工作台仍会每 2 秒查询后台分析状态。
 
 ## 核心机制
 
@@ -81,19 +93,6 @@ python main.py
 后台分析卡片支持单独停止。点击「补充需求」可以在原会话追加要求。确认新计划后，`update_async_task` 使用 `interrupt` 策略中断仍在执行的分析，沿用子任务 ID 和对话历史启动新执行。
 
 LangGraph 使用本地开发模式，注册分析、调研和报告三个子智能体。主智能体由 Worker 运行，调研和报告仍由 Worker 直接调用，后台分析通过 Agent Server 执行。分析图通过 LangGraph 自定义检查点接口将完整检查点、通道数据和待处理写入保存到 PostgreSQL 的 `analysis_checkpoints` schema。首次启动需有创建 schema 的权限。线程和运行记录仍由本地 `.langgraph_api/` 管理。历史 SQLite 检查点不会自动迁移。
-
-## 项目目录
-
-| 路径 | 用途 |
-| --- | --- |
-| [main.py](main.py) | 统一启动入口 |
-| [frontend/](frontend/) | 原生 HTML、CSS 和 JavaScript 工作台 |
-| [src/api/](src/api/) | FastAPI、会话管理、审批、SSE、文件下载和 Worker |
-| [src/agent/](src/agent/) | 主智能体、子智能体、工具、中间件和存储后端 |
-| [src/skills/](src/skills/) | 分析、图表、表格和演示文稿所需的技能及许可证 |
-| [src/download/](src/download/) | 本地调研资料及交付文件，沿用原路径以便历史会话继续下载 |
-| [langgraph.json](langgraph.json) | LangGraph 子智能体注册和服务配置 |
-| [docs/](docs/) | 项目截图和设计资料 |
 
 主任务运行中或待审批时，点击「排队发送」追加要求。消息默认按顺序执行。点击排队消息旁的「立即执行」可优先处理该条消息，其他消息保持原顺序。Worker 会取消旧执行并释放资源，随后在原会话中根据已有对话和最新要求继续。原审批失效，涉及调研、分析或交付的新计划仍需审批。点击「停止任务」会结束当前执行。排队中的任务会被跳过，执行中的任务由 Worker 取消并释放资源。显示「已停止」后，可以在原会话继续提问。已生成的文件仍保留。
 
