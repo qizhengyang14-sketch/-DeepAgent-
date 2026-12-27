@@ -8,6 +8,8 @@ from langchain.agents.middleware.types import PrivateStateAttr
 from langchain_core.messages import AIMessage, ToolMessage
 
 
+from config import SANDBOX_COMMAND_TIMEOUT_SECONDS, SEARCH_TIMEOUT_SECONDS, SUBAGENT_TIMEOUT_SECONDS, TOOL_TIMEOUT_SECONDS
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,12 +26,16 @@ class ToolRunLimitTracker(AgentMiddleware):
 
     state_schema = ToolRunState
 
-    def __init__(self, max_calls: int, *, timeout_seconds: float = 60):
+    def __init__(self, max_calls: int, *, timeout_seconds: float = TOOL_TIMEOUT_SECONDS):
         super().__init__()
         self.max_calls = max_calls
         self.timeout_seconds = timeout_seconds
         # 搜索工具自身的 HTTP 超时为 30 秒。沙箱命令和完整子任务需要更多时间。
-        self.timeouts = {"web_search": 45, "github_search": 45, "execute": 300, "task": 600}
+        self.timeouts = {
+            "web_search": SEARCH_TIMEOUT_SECONDS, "github_search": SEARCH_TIMEOUT_SECONDS,
+            "tavily_search": SEARCH_TIMEOUT_SECONDS, "tavily_extract": SEARCH_TIMEOUT_SECONDS,
+            "execute": SANDBOX_COMMAND_TIMEOUT_SECONDS, "task": SUBAGENT_TIMEOUT_SECONDS,
+        }
 
     async def abefore_agent(self, state, runtime):
         # 人工审核恢复时从中断点继续；只有新一轮才重置计数。

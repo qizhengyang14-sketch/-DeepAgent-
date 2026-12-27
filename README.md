@@ -9,7 +9,7 @@ DeepAgent 是一个基于 **DeepAgents + LangGraph** 的本地竞品分析工作
 > 对比飞书与企业微信的协作功能和定价。请区分免费版与付费版，列出官方来源，生成 Markdown 报告和 Excel 对比表。
 
 1. **确认计划**。主智能体将需求拆成调研步骤。用户可以在工作台修改待办，例如把定价范围限定为中国大陆。首次提交和变更方案都会暂停执行，等待审核。
-2. **并行取证**。研究子智能体按产品和维度检索公开网页，每批默认最多并行 3 个调研任务，可在 `.env` 中设置 `RESEARCH_PARALLELISM` 调整。开源项目还可以通过 GitHub API 查询仓库、代码和 Issues。遇到限流时，研究子智能体停止检索并整理已有证据。系统优先复用当前会话已有的调研结果，补查缺失信息并标明来源。
+2. **并行取证**。研究子智能体按产品和维度检索公开网页，每批默认最多并行 3 个调研任务，可在 `config.py` 中设置 `RESEARCH_PARALLELISM` 调整。开源项目还可以通过 GitHub API 查询仓库、代码和 Issues。遇到限流时，研究子智能体停止检索并整理已有证据。系统优先复用当前会话已有的调研结果，补查缺失信息并标明来源。
 3. **分析与交付**。主智能体将分析任务提交到后台，分析子智能体在独立沙箱中计算指标、生成表格或图表。报告子智能体可先根据已有调研资料撰写报告。后台分析结束后，工作台自动显示结果，用户可以继续要求整合到报告中。
 4. **追问与修订**。可以继续询问某项价格的依据，或要求补充一个竞品。系统支持按任务 ID 分页回查原始消息和工具结果，修订后的报告另存为新文件。
 
@@ -72,19 +72,23 @@ Copy-Item .env.example .env
 docker build -t analysis-sandbox:1.0 -f src/agent/backends/Dockerfile src/agent/backends
 ```
 
-按 [配置模板](.env.example) 填写模型名称、接口地址、密钥、数据库连接和 OpenSandbox 服务密钥。网页搜索使用博查的 `SEARCH`。GitHub 搜索可配置 `GITHUB_TOKEN`，Langfuse 追踪按需启用。
+在 [config.py](config.py) 中设置 Worker 数量、调研并发、沙箱预热和调用预算。修改后重启服务生效。
+
+按 [连接配置模板](.env.example) 填写模型名称、接口地址、密钥、数据库连接和 OpenSandbox 服务密钥。网页搜索使用博查的 `SEARCH`。GitHub 搜索可配置 `GITHUB_TOKEN`，Langfuse 追踪按需启用。
+
+Tavily 默认关闭。需要网页搜索和正文提取时，在 `.env` 填写 `TAVILY_API_KEY`，将 `config.py` 中的 `ENABLE_TAVILY` 设为 `True`，重启后调研智能体会加载 `tavily_search` 和 `tavily_extract`。
 
 ```powershell
 python main.py
 ```
 
-主入口先检查端口，再检测 PostgreSQL、Redis 和 OpenSandbox。已经运行的服务直接复用。若本地服务未运行，Windows 默认启动 Docker Desktop、已有的 `agent-postgres` 与 `agent-redis` 容器及 Ubuntu WSL 中的 `~/.local/bin/opensandbox-server --config ~/.sandbox.toml`。容器名称和 WSL 发行版可在 `.env` 中配置。远程服务只检查连接。首次使用前需要创建好容器并配置 OpenSandbox。按 Ctrl+C 时只停止应用服务，数据库、缓存与 OpenSandbox 继续运行。
+主入口先检查端口，再检测 PostgreSQL、Redis 和 OpenSandbox。已经运行的服务直接复用。若本地服务未运行，Windows 默认启动 Docker Desktop、已有的 `agent-postgres` 与 `agent-redis` 容器及 Ubuntu WSL 中的 `~/.local/bin/opensandbox-server --config ~/.sandbox.toml`。容器名称和 WSL 发行版可在 `config.py` 中配置。远程服务只检查连接。首次使用前需要创建好容器并配置 OpenSandbox。按 Ctrl+C 时只停止应用服务，数据库、缓存与 OpenSandbox 继续运行。
 
 依赖就绪后依次启动 LangGraph 分析服务（2024）、FastAPI（8000）、3 个 Worker 和静态前端（5173）。打开 [工作台](http://127.0.0.1:5173/) 或 [API 文档](http://127.0.0.1:8000/docs)。
 
 每个 Worker 同时执行一个任务。多个浏览器窗口共用后端队列，同一会话一次只执行一个主任务。新要求默认排队，可点击「立即执行」中断当前执行，保留已完成的对话和调研资料。使用 `python main.py --workers 4` 可调整完整启动时的 Worker 数量。
 
-分析服务共享沙箱池，可在 `.env` 中调整 `SANDBOX_POOL_SIZE`。不同会话仍共用模型和搜索服务的请求额度。
+分析服务共享沙箱池，可在 `config.py` 中调整 `SANDBOX_POOL_SIZE`。不同会话仍共用模型和搜索服务的请求额度。
 
 ### 后台分析
 

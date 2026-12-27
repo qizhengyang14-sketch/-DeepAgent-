@@ -12,6 +12,7 @@ from langgraph.channels import UntrackedValue
 from langgraph.runtime import Runtime
 from langgraph.store.base import SearchItem
 
+from config import MAX_INJECTION_CHARS, MAX_PASSAGES
 from src.agent.backends.workspace import RESEARCH_MEMORY_PATH, MemoryContext, user_namespace
 from src.agent.tools.task_history import task_delegations
 
@@ -20,8 +21,6 @@ HISTORY_REFERENCES = ("上次", "之前", "先前", "刚才", "那个", "这个"
 QUERY_FILLER = re.compile("|".join((*HISTORY_REFERENCES, "帮我", "请问", "一下", "什么", "怎么", "如何", "多少")))
 WORDS = re.compile(r"[a-z0-9]+(?:[.+_-][a-z0-9]+)*|[\u3400-\u9fff]+")
 ENGLISH_STOP_WORDS = {"what", "which", "when", "where", "how", "were", "was", "are", "the", "and", "for", "did"}
-MAX_INJECTION_CHARS = 6000
-MAX_PASSAGES = 3
 PAGE_SIZE = 50
 RESEARCH_KEY_PREFIX = "/research/"
 

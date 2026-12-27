@@ -1,4 +1,3 @@
-import os
 from typing import Annotated, NotRequired
 
 from langchain.agents.middleware import AgentMiddleware, AgentState
@@ -8,6 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.config import get_config
 from langgraph.types import Command
 
+from config import RESEARCH_PARALLELISM
 from src.agent.middleware.task_compaction import TASK_COMPACTION_CONFIG
 from pydantic import ValidationError
 
@@ -97,7 +97,7 @@ class PlanReviewMiddleware(AgentMiddleware):
 
     def __init__(self):
         super().__init__()
-        self.research_parallelism = int(os.getenv("RESEARCH_PARALLELISM", "3"))
+        self.research_parallelism = RESEARCH_PARALLELISM
         if self.research_parallelism < 1:
             raise ValueError("RESEARCH_PARALLELISM 必须是正整数。")
 

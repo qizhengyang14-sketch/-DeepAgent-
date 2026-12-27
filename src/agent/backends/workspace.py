@@ -7,7 +7,8 @@ from deepagents.backends.utils import validate_path
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict
 
-ANALYSIS_SERVER_URL = "http://127.0.0.1:2024"
+from config import ANALYSIS_SERVER_URL
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 WORKSPACE_DIR = PROJECT_ROOT / "src" / "download"
 SKILLS_DIR = PROJECT_ROOT / "src" / "skills"

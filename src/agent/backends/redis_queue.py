@@ -12,12 +12,11 @@ from dotenv import load_dotenv
 from redis.asyncio import Redis
 from redis.asyncio.lock import Lock
 
+from config import EVENT_TTL_SECONDS, THREAD_LOCK_SECONDS
 from src.agent.backends.runs import Dispatch
 
 
 QUEUE_KEY = "deepagent:queue"
-EVENT_TTL_SECONDS = 3600
-THREAD_LOCK_SECONDS = 60
 T = TypeVar("T")
 
 

@@ -1,6 +1,7 @@
 from deepagents import AsyncSubAgent, CompiledSubAgent, create_deep_agent
 from langchain.agents.middleware import TodoListMiddleware
 
+from config import MAIN_MODEL_LIMIT, MAIN_TOOL_LIMIT
 from src.agent.backends.workspace import ANALYSIS_SERVER_URL, MemoryContext, create_workspace_backend
 from src.agent.middleware.call_limits import call_limits
 from src.agent.middleware.context_injection import ContextInjectionMiddleware
@@ -59,7 +60,7 @@ def create_main_agent(*, checkpointer=None, store=None):
             review,
             # 处理工具执行异常及错误返回，向模型提供脱敏后的修正提示。
             ToolErrorMiddleware(),
-            *call_limits(models=25, tools=35),
+            *call_limits(models=MAIN_MODEL_LIMIT, tools=MAIN_TOOL_LIMIT),
             # 报告交付后记录 checkpoint 消息范围，并在后续轮次应用任务摘要。
             TaskCompactionMiddleware(),
             # 每轮按用户问题检索研究笔记，向模型请求注入最多 6000 字符的相关片段。

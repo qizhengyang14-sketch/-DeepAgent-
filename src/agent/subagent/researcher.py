@@ -3,10 +3,12 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.messages import ToolMessage
 
+from config import ENABLE_TAVILY, RESEARCH_MODEL_LIMIT, RESEARCH_TOOL_LIMIT, RESEARCH_SEARCH_LIMIT, RESEARCH_SUMMARY_AFTER
 from src.agent.backends.workspace import create_workspace_backend
 from src.agent.model import model
 from src.agent.tools.github_search import github_search
 from src.agent.tools.search import web_search
+from src.agent.tools.tavily_search import tavily_extract, tavily_search
 
 from src.agent.middleware.publish_research_result import ResearchResult, publish_research_result
 from src.agent.middleware.call_limits import call_limits
@@ -20,12 +22,13 @@ class ResearchBudgetMiddleware(AgentMiddleware):
         state = request.state
         limited = any(
             isinstance(message, ToolMessage)
-            and message.name in {"web_search", "github_search"}
+            and message.name in {"web_search", "github_search", "tavily_search", "tavily_extract"}
             and message.status == "error"
             and "HTTP 429" in message.text
             for message in state["messages"]
         )
-        if limited or state.get("tool_call_count", 0) >= 6 or state.get("run_model_call_count", 0) >= 8:
+        if (limited or state.get("tool_call_count", 0) >= RESEARCH_SEARCH_LIMIT
+                or state.get("run_model_call_count", 0) >= RESEARCH_SUMMARY_AFTER):
             # ToolStrategy 会自动绑定 ResearchResult，移除普通工具后只能提交结构化结果。
             request = request.override(tools=[])
         return await handler(request)
@@ -60,12 +63,11 @@ Issues 中的用户反馈应注明为个案；代码搜索返回的是匹配片�
 禁止展开子段落、列举次要功能、引用网页全文、返回完整搜索结果或调研过程日志。
 正文不得超过 500 个中文字符（来源链接不计入字数）；输出前检查并删除冗余信息。
 """,
-    # 本轮测试暂时禁用 Tavily 搜索和网页提取。
-    tools=[web_search, github_search],
+    tools=[web_search, github_search, *([tavily_search, tavily_extract] if ENABLE_TAVILY else [])],
     middleware=[
         # 将搜索故障转换为脱敏的工具错误，便于更换来源。
         ToolErrorMiddleware(),
-        *call_limits(models=12, tools=15),
+        *call_limits(models=RESEARCH_MODEL_LIMIT, tools=RESEARCH_TOOL_LIMIT),
         ResearchBudgetMiddleware(),
         # 调研结束后将结构化结果保存为 JSON，并把核心结论和文件路径交给主 Agent。
         publish_research_result,

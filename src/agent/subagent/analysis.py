@@ -6,9 +6,10 @@ from langgraph.graph import START, END, MessagesState, StateGraph
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
 
+from config import ANALYSIS_MODEL_LIMIT, ANALYSIS_TOOL_LIMIT
 from src.agent.backends.sandbox_pool import SandboxPool, cold_sandbox
 from src.agent.middleware.analysis_workspace import (
-    ANALYSIS_MODEL_LIMIT, ANALYSIS_TOOL_LIMIT, AnalysisWorkspaceMiddleware, parse_analysis_files,
+    AnalysisWorkspaceMiddleware, parse_analysis_files,
 )
 from src.agent.middleware.call_limits import call_limits
 from src.agent.middleware.tool_errors import ToolErrorMiddleware

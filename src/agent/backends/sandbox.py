@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 from opensandbox import SandboxSync
 from opensandbox.config.connection_sync import ConnectionConfigSync
 
+from config import SANDBOX_IMAGE, SANDBOX_LIFETIME_SECONDS, SANDBOX_READY_TIMEOUT_SECONDS
+
 load_dotenv()
 
 
@@ -18,8 +20,8 @@ def create_sandbox() -> SandboxSync:
     )
 
     return SandboxSync.create(
-        image="analysis-sandbox:1.0",
+        image=SANDBOX_IMAGE,
         connection_config=connection,
-        timeout=timedelta(minutes=30),
-        ready_timeout=timedelta(minutes=3),
+        timeout=timedelta(seconds=SANDBOX_LIFETIME_SECONDS),
+        ready_timeout=timedelta(seconds=SANDBOX_READY_TIMEOUT_SECONDS),
     )

@@ -1,6 +1,7 @@
 """统一启动本地工作台、FastAPI、Agent Worker 和分析服务。"""
 import argparse
 import asyncio
+import json
 import logging
 import socket
 import subprocess
@@ -12,14 +13,11 @@ from http.client import HTTPConnection, HTTPException
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from config import ANALYSIS_PORT, API_PORT, FRONTEND_PORT, HOST, WORKER_COUNT
 from src.api.infrastructure import ensure_dependencies
 
 
 ROOT = Path(__file__).resolve().parent
-HOST = "127.0.0.1"
-API_PORT = 8000
-ANALYSIS_PORT = 2024
-FRONTEND_PORT = 5173
 
 
 def check_ports(*ports):
@@ -56,10 +54,24 @@ def wait_for_http(process, name, port, path):
     raise SystemExit(f"{name} 启动超时")
 
 
+class FrontendHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/runtime-config.js":
+            return super().do_GET()
+        url = json.dumps(f"http://{HOST}:{API_PORT}")
+        content = f"window.deepAgentApiBase = {url};".encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/javascript; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+
 def run_service(service):
     """子进程共享配置，前端只提供静态文件。"""
     if service == "frontend":
-        handler = partial(SimpleHTTPRequestHandler, directory=ROOT / "frontend")
+        handler = partial(FrontendHandler, directory=ROOT / "frontend")
         with ThreadingHTTPServer((HOST, FRONTEND_PORT), handler) as server:
             server.serve_forever()
         return
@@ -127,7 +139,7 @@ def main():
         if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="启动本地竞品分析工作台及全部应用服务")
-    parser.add_argument("--workers", type=int, default=3, help="Worker 数量，默认 3")
+    parser.add_argument("--workers", type=int, default=WORKER_COUNT, help=f"Worker 数量，默认 {WORKER_COUNT}")
     parser.add_argument("--service", choices=("api", "worker", "frontend"), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.workers < 1:

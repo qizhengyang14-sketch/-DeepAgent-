@@ -11,11 +11,10 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_opensandbox import OpenSandboxBackend
 from pydantic import BaseModel, ValidationError, model_validator
 
+from config import ANALYSIS_MODEL_LIMIT, ANALYSIS_TOOL_LIMIT
 from src.agent.backends.workspace import SKILLS_DIR, WORKSPACE_DIR
 
 
-ANALYSIS_MODEL_LIMIT = 20
-ANALYSIS_TOOL_LIMIT = 25
 OUTPUT_DIRS = ("analysis", "charts", "tables", "presentations", "output")
 OUTPUT_TYPES = {
     ".png": "charts", ".jpg": "charts", ".jpeg": "charts", ".svg": "charts", ".webp": "charts",

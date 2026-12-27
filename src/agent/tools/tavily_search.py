@@ -4,18 +4,20 @@ from urllib.parse import urlsplit
 
 import requests
 
+from config import SEARCH_TIMEOUT_SECONDS
+
 
 def _tavily_request(endpoint: str, payload: dict) -> dict:
     api_key = os.getenv("TAVILY_API_KEY") or os.getenv("TAVILY")
     if not api_key:
-        return {"error": "请在 .env 中配置 Tavily API Key（TAVILY）。"}
+        return {"error": "请在 .env 中配置 Tavily API Key（TAVILY_API_KEY）。"}
 
     try:
         response = requests.post(
             f"https://api.tavily.com/{endpoint}",
             headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
-            timeout=45,
+            timeout=SEARCH_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
         return response.json()

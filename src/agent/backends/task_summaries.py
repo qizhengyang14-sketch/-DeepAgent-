@@ -6,11 +6,11 @@ import logging
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from config import SUMMARY_TTL_SECONDS
 from src.agent.tools.task_history import TaskHistoryRecord
 
 
 logger = logging.getLogger(__name__)
-SUMMARY_TTL_SECONDS = 24 * 60 * 60
 
 
 class RedisTaskSummaries:

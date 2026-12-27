@@ -15,11 +15,11 @@ from opensandbox.exceptions.sandbox import (
     SandboxWakeTimeoutException,
 )
 
+from config import MAX_CONSECUTIVE_FAILURES
 from src.agent.middleware.call_limits import ToolRunLimitExceeded
 
 
 logger = logging.getLogger(__name__)
-MAX_CONSECUTIVE_FAILURES = 3
 
 
 def _repeated_failure(call, messages) -> bool:
@@ -72,7 +72,7 @@ def _error_hint(name: str, detail: str) -> str:
         if detail.startswith("char_offset"):
             return "字符偏移超出消息长度，请使用上一页的 next_cursor。"
         return "当前 checkpoint 缺少任务消息，请核对任务 ID。"
-    if name in {"web_search", "github_search"}:
+    if name in {"web_search", "github_search", "tavily_search", "tavily_extract"}:
         if "HTTP 429" in detail or "状态码：429" in detail:
             return "搜索服务限流（HTTP 429），请停止重复请求，整理已有证据并注明缺口。"
         if "额度" in detail or "限额" in detail:
@@ -106,7 +106,7 @@ def normalize_tool_error(message: ToolMessage, name: str) -> ToolMessage:
     """识别框架错误和项目工具主动返回的错误，保留正常结果及部分成果。"""
     detail = message.text
     if message.status != "error":
-        if name not in {"web_search", "github_search", "read_task_history", "save_report", "task"}:
+        if name not in {"web_search", "github_search", "tavily_search", "tavily_extract", "read_task_history", "save_report", "task"}:
             return message
         try:
             result = json.loads(detail)

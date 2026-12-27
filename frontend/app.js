@@ -1,4 +1,4 @@
-const apiBase = 'http://127.0.0.1:8000'
+const apiBase = window.deepAgentApiBase || 'http://127.0.0.1:8000'
 const $ = id => document.getElementById(id)
 const mobile = () => innerWidth <= 850
 const historyKey = 'orbit.history.v1'

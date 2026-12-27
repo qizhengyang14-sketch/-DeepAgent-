@@ -67,7 +67,7 @@ def _source_urls(messages) -> set[str]:
     """只接受本次检索实际返回的来源，忽略失败调用和无效结果。"""
     urls = set()
     for message in messages:
-        if not isinstance(message, ToolMessage) or message.name not in {"web_search", "github_search"}:
+        if not isinstance(message, ToolMessage) or message.name not in {"web_search", "github_search", "tavily_search", "tavily_extract"}:
             continue
         if message.status == "error":
             continue

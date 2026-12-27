@@ -1,5 +1,6 @@
 from deepagents import create_deep_agent
 
+from config import REPORT_MODEL_LIMIT, REPORT_TOOL_LIMIT
 from src.agent.tools.save_report import save_report
 from src.agent.middleware.publish_report import publish_report
 from src.agent.middleware.call_limits import call_limits
@@ -32,7 +33,7 @@ report_writer = create_deep_agent(
     middleware=[
         # 将报告写入错误转为可供模型修正的工具消息。
         ToolErrorMiddleware(),
-        *call_limits(models=10, tools=12),
+        *call_limits(models=REPORT_MODEL_LIMIT, tools=REPORT_TOOL_LIMIT),
         # 撰写结束后提取 save_report 的保存结果，回传报告路径或错误信息。
         publish_report,
     ],

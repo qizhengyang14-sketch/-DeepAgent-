@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from config import FRONTEND_PORT, HOST
 from src.agent.backends.redis_queue import run_queue
 from src.agent.backends.runs import run_store
 from src.agent.backends.workspace import WORKSPACE_DIR
@@ -27,7 +28,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="竞品分析 Agent", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=[f"http://{HOST}:{FRONTEND_PORT}", f"http://localhost:{FRONTEND_PORT}"],
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "X-Confirm-Thread"],
 )

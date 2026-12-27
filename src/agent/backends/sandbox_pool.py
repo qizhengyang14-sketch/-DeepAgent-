@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from time import monotonic
@@ -11,13 +10,12 @@ from langchain_opensandbox import OpenSandboxBackend
 from opensandbox import SandboxSync
 from opensandbox.exceptions.sandbox import SandboxApiException
 
+from config import SANDBOX_POOL_SIZE, SANDBOX_MAX_IDLE_SECONDS, SANDBOX_COMMAND_TIMEOUT_SECONDS
 from src.agent.backends.sandbox import create_sandbox
 from src.agent.middleware.analysis_workspace import AnalysisWorkspaceMiddleware, skills_version
 
 
 logger = logging.getLogger(__name__)
-# OpenSandbox 的容器寿命为 30 分钟，给分析任务预留至少 15 分钟。
-MAX_IDLE_SECONDS = 15 * 60
 
 
 @dataclass
@@ -37,7 +35,7 @@ async def _create() -> PreparedSandbox:
         sandbox = await creation
         await asyncio.to_thread(sandbox.destroy)
         raise
-    return PreparedSandbox(sandbox, OpenSandboxBackend(sandbox=sandbox, timeout=300), monotonic())
+    return PreparedSandbox(sandbox, OpenSandboxBackend(sandbox=sandbox, timeout=SANDBOX_COMMAND_TIMEOUT_SECONDS), monotonic())
 
 
 async def _destroy(item: PreparedSandbox):
@@ -60,7 +58,7 @@ async def cold_sandbox():
 
 class SandboxPool:
     def __init__(self, size: int | None = None):
-        self.size = int(os.getenv("SANDBOX_POOL_SIZE", "2")) if size is None else size
+        self.size = SANDBOX_POOL_SIZE if size is None else size
         if self.size < 0:
             raise ValueError("SANDBOX_POOL_SIZE 不能小于 0。")
         self._idle: asyncio.Queue[asyncio.Task] = asyncio.Queue()
@@ -132,7 +130,7 @@ class SandboxPool:
             raise
         try:
             if item is not None and (
-                monotonic() - item.created_at >= MAX_IDLE_SECONDS
+                monotonic() - item.created_at >= SANDBOX_MAX_IDLE_SECONDS
                 or item.skill_version != skills_version()
                 or not await asyncio.to_thread(item.sandbox.is_healthy)
             ):

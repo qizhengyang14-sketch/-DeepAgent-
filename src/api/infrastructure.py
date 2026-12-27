@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
+from config import OPEN_SANDBOX_WSL_DISTRO, POSTGRES_CONTAINER, REDIS_CONTAINER
+
 
 def reachable(address):
     try:
@@ -78,7 +80,7 @@ def ensure_container(executable, name, container, address):
 
 def start_sandbox(root):
     if os.name == "nt":
-        distro = os.getenv("OPEN_SANDBOX_WSL_DISTRO", "Ubuntu")
+        distro = OPEN_SANDBOX_WSL_DISTRO
         command = [
             "wsl.exe", "--distribution", distro, "--cd", "~", "--exec",
             "./.local/bin/opensandbox-server", "--config", ".sandbox.toml",
@@ -113,8 +115,8 @@ def ensure_dependencies(root):
     except (KeyError, ValueError) as error:
         raise SystemExit(f"请检查 .env 中的服务地址和端口：{error}") from error
     containers = {
-        "PostgreSQL": os.getenv("POSTGRES_CONTAINER", "agent-postgres"),
-        "Redis": os.getenv("REDIS_CONTAINER", "agent-redis"),
+        "PostgreSQL": POSTGRES_CONTAINER,
+        "Redis": REDIS_CONTAINER,
     }
     docker = None
     for name, address in endpoints.items():
