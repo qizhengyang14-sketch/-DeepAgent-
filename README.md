@@ -58,7 +58,7 @@ flowchart TB
 | [长期记忆](src/agent/backends/workspace.py) | 按组织、助手和用户划分命名空间。用户空间按目录保存偏好、项目技术栈和研究笔记。每轮刷新固定记忆，按问题检索相关笔记，最多注入 6,000 字符。 |
 | [沙箱预热](src/agent/backends/sandbox_pool.py) | 分析服务默认预热 2 个容器并预装 Skills。领取时检查空闲时长、技能版本和健康状态。每次分析独占一个容器，结束后销毁并异步补充。 |
 
-## 分析 Skills
+## Skills
 
 后台分析智能体 `analysis` 从 [src/skills/](src/skills/) 加载技能。预热时，系统把每个含 `SKILL.md` 的一级子目录完整上传到沙箱的 `/skills/`。智能体根据任务和技能描述选择合适的说明与脚本。
 
