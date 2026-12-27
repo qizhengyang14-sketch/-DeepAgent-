@@ -3,7 +3,9 @@
     "."
   ],
   "graphs": {
-    "analysis": "./src/agent/analysis_server.py:analysis_graph"
+    "analysis": "./src/agent/analysis_server.py:analysis_graph",
+    "researcher": "./src/agent/subagent/researcher.py:researcher",
+    "report_writer": "./src/agent/subagent/report_writer.py:report_writer"
   },
   "env": ".env",
   "http": {
