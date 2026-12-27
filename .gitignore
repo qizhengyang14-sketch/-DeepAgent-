@@ -1,0 +1,39 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.sandbox.toml
+
+# Editor, OS and Python environment
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+node_modules/
+
+# Generated files and private research data
+/src/download/*
+!/src/download/.gitkeep
+/src/agent/evaluation/*/
+/src/agent/backends/sandbox_pool_plan.md
+/src/skills/data-analysis/evals/
+/backups/
+*.log
+*.sqlite*
+*.zip
+*.bak
+*.tmp
+
+.langgraph_api/

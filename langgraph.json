@@ -1,0 +1,16 @@
+{
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "analysis": "./src/agent/analysis_server.py:analysis_graph"
+  },
+  "env": ".env",
+  "http": {
+    "app": "./src/agent/analysis_server.py:app"
+  },
+  "checkpointer": {
+    "backend": "custom",
+    "path": "./src/agent/backends/postgres.py:analysis_checkpointer"
+  }
+}
